@@ -6,6 +6,16 @@ function onlyNumbers(value) {
   return value.replace(/\D/g, '');
 }
 
+function formatDate(date) {
+  return new Date(date).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState('cliente');
 
@@ -72,7 +82,7 @@ function App() {
           .select('id, customer_id, created_at, voided_at'),
         supabase
           .from('rewards')
-          .select('customer_id, redeemed_at')
+          .select('id, customer_id, redeemed_at')
       ]);
 
     if (
@@ -131,6 +141,31 @@ function App() {
       .toLowerCase()
       .includes(search.toLowerCase())
   );
+
+  const selectedHistory = useMemo(() => {
+    if (!selectedId) return [];
+
+    const visitEvents = visits
+      .filter(visit => visit.customer_id === selectedId)
+      .map(visit => ({
+        id: visit.id,
+        type: visit.voided_at ? 'cancelled' : 'visit',
+        date: visit.voided_at || visit.created_at,
+        originalDate: visit.created_at
+      }));
+
+    const rewardEvents = rewards
+      .filter(reward => reward.customer_id === selectedId)
+      .map(reward => ({
+        id: reward.id,
+        type: 'reward',
+        date: reward.redeemed_at
+      }));
+
+    return [...visitEvents, ...rewardEvents].sort(
+      (a, b) => new Date(b.date) - new Date(a.date)
+    );
+  }, [selectedId, visits, rewards]);
 
   async function consultCard(event) {
     event.preventDefault();
@@ -336,6 +371,55 @@ function App() {
     );
   }
 
+  function renderHistory() {
+    return (
+      <div className="new-client">
+        <h3>Histórico do cliente</h3>
+
+        {selectedHistory.length === 0 ? (
+          <p className="empty">
+            Nenhuma movimentação registrada para este cliente.
+          </p>
+        ) : (
+          <div className="client-list">
+            {selectedHistory.map(item => (
+              <div
+                key={`${item.type}-${item.id}`}
+                className="client-row"
+                style={{ cursor: 'default' }}
+              >
+                <span>
+                  <strong>
+                    {item.type === 'visit' && '✓ Visita registrada'}
+                    {item.type === 'cancelled' && '↶ Visita desfeita'}
+                    {item.type === 'reward' && '★ Corte grátis resgatado'}
+                  </strong>
+
+                  <small>
+                    {formatDate(item.date)}
+                  </small>
+                </span>
+
+                <b style={{
+                  color:
+                    item.type === 'cancelled'
+                      ? '#d98c75'
+                      : item.type === 'reward'
+                        ? '#e0c16b'
+                        : '#a9c995'
+                }}>
+                  {item.type === 'visit' && '+1 ponto'}
+                  {item.type === 'cancelled' && 'Cancelada'}
+                  {item.type === 'reward' && 'Resgate'}
+                </b>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <main className="shell">
       <header className="brand">
@@ -537,53 +621,59 @@ function App() {
               </div>
 
               {selected && (
-                <div className="selected-client">
-                  <span className="eyebrow">CLIENTE SELECIONADO</span>
-                  <h3>{selected.name}</h3>
+                <>
+                  <div className="selected-client">
+                    <span className="eyebrow">CLIENTE SELECIONADO</span>
+                    <h3>{selected.name}</h3>
 
-                  <div className="big-points">
-                    {selected.visits}
-                    <small> / 10 pontos</small>
+                    <div className="big-points">
+                      {selected.visits}
+                      <small> / 10 pontos</small>
+                    </div>
+
+                    {renderStamps(Math.min(selected.visits, 10))}
+
+                    <button
+                      className="primary"
+                      onClick={addVisit}
+                      disabled={savingVisit || selected.visits >= 10}
+                    >
+                      {savingVisit ? 'Registrando...' : '＋ Registrar visita'}
+                    </button>
+
+                    <button
+                      className="secondary"
+                      style={{ marginTop: 10 }}
+                      onClick={undoLastVisit}
+                      disabled={undoingVisit || selected.visits === 0}
+                    >
+                      {undoingVisit
+                        ? 'Desfazendo...'
+                        : '↶ Desfazer última visita'}
+                    </button>
+
+                    {selected.visits >= 10 && (
+                      <>
+                        <p className="success-text">
+                          Corte grátis liberado!
+                        </p>
+
+                        <button
+                          className="secondary"
+                          style={{ marginTop: 10 }}
+                          onClick={redeemReward}
+                          disabled={redeeming}
+                        >
+                          {redeeming
+                            ? 'Registrando resgate...'
+                            : 'Confirmar resgate do corte grátis'}
+                        </button>
+                      </>
+                    )}
                   </div>
 
-                  {renderStamps(Math.min(selected.visits, 10))}
-
-                  <button
-                    className="primary"
-                    onClick={addVisit}
-                    disabled={savingVisit || selected.visits >= 10}
-                  >
-                    {savingVisit ? 'Registrando...' : '＋ Registrar visita'}
-                  </button>
-
-                  <button
-                    className="secondary"
-                    style={{ marginTop: 10 }}
-                    onClick={undoLastVisit}
-                    disabled={undoingVisit || selected.visits === 0}
-                  >
-                    {undoingVisit ? 'Desfazendo...' : '↶ Desfazer última visita'}
-                  </button>
-
-                  {selected.visits >= 10 && (
-                    <>
-                      <p className="success-text">
-                        Corte grátis liberado!
-                      </p>
-
-                      <button
-                        className="secondary"
-                        style={{ marginTop: 10 }}
-                        onClick={redeemReward}
-                        disabled={redeeming}
-                      >
-                        {redeeming
-                          ? 'Registrando resgate...'
-                          : 'Confirmar resgate do corte grátis'}
-                      </button>
-                    </>
-                  )}
-                </div>
+                  {renderHistory()}
+                </>
               )}
 
               <form className="new-client" onSubmit={createClient}>
