@@ -43,10 +43,12 @@ function App() {
   const [savingVisit, setSavingVisit] = useState(false);
   const [undoingVisit, setUndoingVisit] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
 
   const visitLock = useRef(false);
   const undoLock = useRef(false);
   const rewardLock = useRef(false);
+  const giftSeen = useRef(new Set());
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -150,8 +152,7 @@ function App() {
       .map(visit => ({
         id: visit.id,
         type: visit.voided_at ? 'cancelled' : 'visit',
-        date: visit.voided_at || visit.created_at,
-        originalDate: visit.created_at
+        date: visit.voided_at || visit.created_at
       }));
 
     const rewardEvents = rewards
@@ -174,8 +175,10 @@ function App() {
     setCard(null);
     setNotice('');
 
+    const normalizedPhone = onlyNumbers(phone);
+
     const { data, error } = await supabase.rpc('get_loyalty_card', {
-      p_phone: onlyNumbers(phone)
+      p_phone: normalizedPhone
     });
 
     if (error) {
@@ -184,6 +187,16 @@ function App() {
       setCard({ found: false });
     } else {
       setCard(data);
+
+      const key = `cliente-${normalizedPhone}`;
+
+      if (
+        Number(data.visits) >= 10 &&
+        !giftSeen.current.has(key)
+      ) {
+        giftSeen.current.add(key);
+        setGiftOpen(true);
+      }
     }
 
     setClientLoading(false);
@@ -276,6 +289,15 @@ function App() {
         return;
       }
 
+      if (selected.visits === 9) {
+        const key = `admin-${selected.id}`;
+
+        if (!giftSeen.current.has(key)) {
+          giftSeen.current.add(key);
+          setGiftOpen(true);
+        }
+      }
+
       setNotice(
         selected.visits === 9
           ? 'Visita registrada! O corte grátis foi liberado!'
@@ -290,7 +312,11 @@ function App() {
   }
 
   async function undoLastVisit() {
-    if (!selected || selected.visits === 0 || undoLock.current) {
+    if (
+      !selected ||
+      selected.visits === 0 ||
+      undoLock.current
+    ) {
       return;
     }
 
@@ -394,10 +420,7 @@ function App() {
                     {item.type === 'cancelled' && '↶ Visita desfeita'}
                     {item.type === 'reward' && '★ Corte grátis resgatado'}
                   </strong>
-
-                  <small>
-                    {formatDate(item.date)}
-                  </small>
+                  <small>{formatDate(item.date)}</small>
                 </span>
 
                 <b style={{
@@ -416,6 +439,39 @@ function App() {
             ))}
           </div>
         )}
+      </div>
+    );
+  }
+
+  function renderGift() {
+    if (!giftOpen) return null;
+
+    return (
+      <div className="gift-overlay">
+        <div className="gift-content">
+          <div className="gift-scene">
+            <div className="gift-glow"></div>
+            <div className="gift-box">
+              <div className="gift-ribbon"></div>
+              <div className="gift-bow"></div>
+            </div>
+          </div>
+
+          <h2>PARABÉNS!</h2>
+
+          <p>
+            Você conquistou sua recompensa!
+            <br />
+            <strong>1 CORTE DE CABELO GRÁTIS!</strong>
+          </p>
+
+          <button
+            className="gift-close"
+            onClick={() => setGiftOpen(false)}
+          >
+            Aproveitar minha recompensa
+          </button>
+        </div>
       </div>
     );
   }
@@ -713,6 +769,8 @@ function App() {
       <footer>
         BEST BARBEARIA <span>•</span> FIDELIDADE DIGITAL
       </footer>
+
+      {renderGift()}
     </main>
   );
 }
