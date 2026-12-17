@@ -59,3 +59,152 @@ button, input { font: inherit; }
 footer { text-align:center; color:#c2a657; font-size:10px; letter-spacing:2px; margin:25px 0 10px; }
 .disclaimer { color:#888174; text-align:center; font-size:10px; line-height:1.5; max-width:500px; margin:0 auto 30px; }
 @media (max-width:420px) { .shell{width:min(100% - 20px,620px);margin:10px auto}.brand,.intro,.card,.panel{padding:20px}.intro h1{font-size:24px}.stamps{gap:8px}.tabs{padding:12px}.tab{font-size:11px} }
+
+/* ANIMAÇÃO DO PRESENTE BEST BARBEARIA */
+
+.gift-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .88);
+  backdrop-filter: blur(7px);
+  animation: giftFade .5s ease;
+}
+
+.gift-content {
+  width: 100%;
+  max-width: 390px;
+  text-align: center;
+  padding: 30px 20px;
+  border: 1px solid #806a39;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #211d14, #101010);
+  box-shadow: 0 0 55px #c5a34e33;
+  color: #f6f4ef;
+}
+
+.gift-content h2 {
+  color: #e3c36d;
+  font: 700 27px 'Playfair Display', serif;
+  margin: 22px 0 10px;
+}
+
+.gift-content p {
+  color: #d4c9aa;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.gift-scene {
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.gift-box {
+  position: relative;
+  width: 130px;
+  height: 95px;
+  background: linear-gradient(135deg, #292929, #090909);
+  border: 2px solid #d7b65e;
+  border-radius: 5px;
+  animation: giftBounce .8s ease-in-out 2;
+}
+
+.gift-box::before {
+  content: '';
+  position: absolute;
+  left: 48px;
+  top: 0;
+  width: 25px;
+  height: 100%;
+  background: linear-gradient(90deg, #b28d37, #f0d98c, #b28d37);
+}
+
+.gift-box::after {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: -18px;
+  width: 144px;
+  height: 22px;
+  border: 2px solid #e3c36d;
+  border-radius: 4px;
+  background: #292929;
+  animation: giftLid 1s ease 1.2s forwards;
+  transform-origin: left bottom;
+}
+
+.gift-bow {
+  position: absolute;
+  width: 30px;
+  height: 22px;
+  top: -36px;
+  left: 48px;
+  border: 5px solid #d7b65e;
+  border-radius: 50% 50% 0 50%;
+  transform: rotate(-25deg);
+  animation: giftBow 1s ease 1.2s forwards;
+}
+
+.gift-glow {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: #e8c66b;
+  filter: blur(45px);
+  opacity: 0;
+  animation: giftLight 1.5s ease 1.4s forwards;
+}
+
+.gift-ribbon {
+  position: absolute;
+  z-index: 2;
+  width: 18px;
+  height: 95px;
+  left: 56px;
+  top: 0;
+  background: linear-gradient(90deg, #b28d37, #f0d98c, #b28d37);
+}
+
+.gift-close {
+  margin-top: 15px;
+  padding: 13px 25px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #ecd68e, #b38c37);
+  color: #15130e;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes giftFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes giftBounce {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-12px) rotate(-3deg); }
+  50% { transform: translateY(0) rotate(3deg); }
+  75% { transform: translateY(-6px) rotate(-2deg); }
+}
+
+@keyframes giftLid {
+  to { transform: translate(-12px, -55px) rotate(-28deg); }
+}
+
+@keyframes giftBow {
+  to { transform: translateY(-55px) rotate(35deg); opacity: 0; }
+}
+
+@keyframes giftLight {
+  to { opacity: .75; transform: scale(1.3); }
+}
