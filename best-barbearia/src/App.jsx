@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase.js';
 
 function onlyNumbers(value) {
@@ -8,6 +8,7 @@ function onlyNumbers(value) {
 
 function App() {
   const [activeTab, setActiveTab] = useState('cliente');
+
   const [phone, setPhone] = useState('');
   const [card, setCard] = useState(null);
   const [clientLoading, setClientLoading] = useState(false);
@@ -20,13 +21,22 @@ function App() {
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
+
   const [visits, setVisits] = useState([]);
   const [rewards, setRewards] = useState([]);
 
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
+
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [savingVisit, setSavingVisit] = useState(false);
+  const [undoingVisit, setUndoingVisit] = useState(false);
+  const [redeeming, setRedeeming] = useState(false);
+
+  const visitLock = useRef(false);
+  const undoLock = useRef(false);
+  const rewardLock = useRef(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -41,20 +51,35 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (session) loadAdminData();
+    if (session) {
+      loadAdminData();
+    } else {
+      setClients([]);
+      setVisits([]);
+      setRewards([]);
+      setSelectedId('');
+    }
   }, [session]);
 
   async function loadAdminData() {
     setLoading(true);
-    setNotice('');
 
-    const [customersResult, visitsResult, rewardsResult] = await Promise.all([
-      supabase.from('customers').select('*').order('name'),
-      supabase.from('visits').select('customer_id, created_at'),
-      supabase.from('rewards').select('customer_id, redeemed_at')
-    ]);
+    const [customersResult, visitsResult, rewardsResult] =
+      await Promise.all([
+        supabase.from('customers').select('*').order('name'),
+        supabase
+          .from('visits')
+          .select('id, customer_id, created_at, voided_at'),
+        supabase
+          .from('rewards')
+          .select('customer_id, redeemed_at')
+      ]);
 
-    if (customersResult.error || visitsResult.error || rewardsResult.error) {
+    if (
+      customersResult.error ||
+      visitsResult.error ||
+      rewardsResult.error
+    ) {
       setNotice(
         customersResult.error?.message ||
         visitsResult.error?.message ||
@@ -64,13 +89,18 @@ function App() {
       return;
     }
 
-    setClients(customersResult.data || []);
+    const customerData = customersResult.data || [];
+
+    setClients(customerData);
     setVisits(visitsResult.data || []);
     setRewards(rewardsResult.data || []);
 
-    if (customersResult.data?.length && !selectedId) {
-      setSelectedId(customersResult.data[0].id);
-    }
+    setSelectedId(current => {
+      if (customerData.some(client => client.id === current)) {
+        return current;
+      }
+      return customerData[0]?.id || '';
+    });
 
     setLoading(false);
   }
@@ -84,6 +114,7 @@ function App() {
 
       const count = visits.filter(visit =>
         visit.customer_id === client.id &&
+        !visit.voided_at &&
         new Date(visit.created_at).getTime() > lastReward
       ).length;
 
@@ -91,20 +122,25 @@ function App() {
     });
   }, [clients, visits, rewards]);
 
-  const selected = clientsWithVisits.find(client => client.id === selectedId);
+  const selected = clientsWithVisits.find(
+    client => client.id === selectedId
+  );
 
   const filtered = clientsWithVisits.filter(client =>
-    `${client.name} ${client.phone}`.toLowerCase().includes(search.toLowerCase())
+    `${client.name} ${client.phone}`
+      .toLowerCase()
+      .includes(search.toLowerCase())
   );
 
   async function consultCard(event) {
     event.preventDefault();
+
     setClientLoading(true);
     setCard(null);
     setNotice('');
 
     const { data, error } = await supabase.rpc('get_loyalty_card', {
-      p_phone: phone
+      p_phone: onlyNumbers(phone)
     });
 
     if (error) {
@@ -120,6 +156,7 @@ function App() {
 
   async function login(event) {
     event.preventDefault();
+
     setLoginLoading(true);
     setNotice('');
 
@@ -128,17 +165,22 @@ function App() {
       password
     });
 
-    if (error) setNotice('E-mail ou senha incorretos.');
+    if (error) {
+      setNotice('E-mail ou senha incorretos.');
+    }
+
     setLoginLoading(false);
   }
 
   async function logout() {
     await supabase.auth.signOut();
+
     setClients([]);
     setVisits([]);
     setRewards([]);
     setSelectedId('');
     setNotice('');
+    setPassword('');
   }
 
   async function createClient(event) {
@@ -172,52 +214,111 @@ function App() {
     setNewPhone('');
     setSelectedId(data.id);
     setNotice('Cliente cadastrado com sucesso!');
+
     await loadAdminData();
   }
 
   async function addVisit() {
-    if (!selected || selected.visits >= 10) return;
-
-    setNotice('');
-
-    const { error } = await supabase.rpc('add_customer_visit', {
-      p_customer_id: selected.id
-    });
-
-    if (error) {
-      setNotice('Não foi possível registrar a visita: ' + error.message);
+    if (
+      !selected ||
+      selected.visits >= 10 ||
+      visitLock.current
+    ) {
       return;
     }
 
-    setNotice(
-      selected.visits === 9
-        ? 'Visita registrada! O corte grátis foi liberado!'
-        : 'Visita registrada com sucesso!'
-    );
+    visitLock.current = true;
+    setSavingVisit(true);
+    setNotice('');
 
-    await loadAdminData();
+    try {
+      const { error } = await supabase.rpc('add_customer_visit', {
+        p_customer_id: selected.id
+      });
+
+      if (error) {
+        setNotice('Erro ao registrar visita: ' + error.message);
+        return;
+      }
+
+      setNotice(
+        selected.visits === 9
+          ? 'Visita registrada! O corte grátis foi liberado!'
+          : 'Visita registrada com sucesso!'
+      );
+
+      await loadAdminData();
+    } finally {
+      visitLock.current = false;
+      setSavingVisit(false);
+    }
+  }
+
+  async function undoLastVisit() {
+    if (!selected || selected.visits === 0 || undoLock.current) {
+      return;
+    }
+
+    undoLock.current = true;
+    setUndoingVisit(true);
+    setNotice('');
+
+    try {
+      const { data, error } = await supabase.rpc(
+        'undo_last_customer_visit',
+        { p_customer_id: selected.id }
+      );
+
+      if (error) {
+        setNotice('Erro ao desfazer visita: ' + error.message);
+        return;
+      }
+
+      if (!data) {
+        setNotice('Não existe visita para desfazer neste ciclo.');
+        return;
+      }
+
+      setNotice('Última visita desfeita com sucesso!');
+      await loadAdminData();
+    } finally {
+      undoLock.current = false;
+      setUndoingVisit(false);
+    }
   }
 
   async function redeemReward() {
-    if (!selected || selected.visits < 10) return;
-
-    const confirmed = window.confirm(
-      `Confirmar o resgate do corte grátis de ${selected.name}?`
-    );
-
-    if (!confirmed) return;
-
-    const { error } = await supabase
-      .from('rewards')
-      .insert([{ customer_id: selected.id }]);
-
-    if (error) {
-      setNotice('Erro ao registrar o resgate: ' + error.message);
+    if (
+      !selected ||
+      selected.visits < 10 ||
+      rewardLock.current
+    ) {
       return;
     }
 
-    setNotice('Corte grátis resgatado! Um novo ciclo de visitas começou.');
-    await loadAdminData();
+    rewardLock.current = true;
+    setRedeeming(true);
+    setNotice('');
+
+    try {
+      const { error } = await supabase
+        .from('rewards')
+        .insert([{ customer_id: selected.id }]);
+
+      if (error) {
+        setNotice('Erro ao registrar o resgate: ' + error.message);
+        return;
+      }
+
+      setNotice(
+        'Corte grátis resgatado! Um novo ciclo de visitas começou.'
+      );
+
+      await loadAdminData();
+    } finally {
+      rewardLock.current = false;
+      setRedeeming(false);
+    }
   }
 
   function renderStamps(count) {
@@ -263,6 +364,7 @@ function App() {
         >
           Cartão do cliente
         </button>
+
         <button
           className={activeTab === 'barbeiro' ? 'tab active' : 'tab'}
           onClick={() => {
@@ -287,6 +389,7 @@ function App() {
             <label className="label" htmlFor="client-phone">
               Consulte seu cartão pelo telefone
             </label>
+
             <input
               id="client-phone"
               className="field"
@@ -295,18 +398,22 @@ function App() {
               placeholder="Digite seu telefone"
               required
             />
+
             <button className="primary" disabled={clientLoading}>
               {clientLoading ? 'Consultando...' : 'Consultar meu cartão'}
             </button>
           </form>
 
           {card?.found === false && (
-            <p className="notice">Não encontramos um cartão com esse telefone.</p>
+            <p className="notice">
+              Não encontramos um cartão com esse telefone.
+            </p>
           )}
 
           {card?.found && (
             <>
               <h2>{card.name}</h2>
+
               <div className="progress-line">
                 <strong>
                   {card.visits}
@@ -358,6 +465,7 @@ function App() {
                   placeholder="Seu e-mail"
                   required
                 />
+
                 <label className="label">Senha</label>
                 <input
                   className="field"
@@ -367,6 +475,7 @@ function App() {
                   placeholder="Sua senha"
                   required
                 />
+
                 <button className="primary" disabled={loginLoading}>
                   {loginLoading ? 'Entrando...' : 'Entrar no painel'}
                 </button>
@@ -379,12 +488,16 @@ function App() {
                   <span className="eyebrow">ÁREA ADMINISTRATIVA</span>
                   <h2>Painel do barbeiro</h2>
                 </div>
+
                 <button className="secondary" onClick={logout}>
                   Sair
                 </button>
               </div>
 
-              <label className="label">Buscar cliente por nome ou telefone</label>
+              <label className="label">
+                Buscar cliente por nome ou telefone
+              </label>
+
               <input
                 className="field"
                 value={search}
@@ -392,7 +505,9 @@ function App() {
                 placeholder="Digite o nome ou telefone"
               />
 
-              {loading && <p className="empty">Carregando clientes...</p>}
+              {loading && (
+                <p className="empty">Carregando clientes...</p>
+              )}
 
               <div className="client-list">
                 {filtered.map(client => (
@@ -409,7 +524,10 @@ function App() {
                       <strong>{client.name}</strong>
                       <small>{client.phone}</small>
                     </span>
-                    <b>{client.visits}/10 <small>pontos</small></b>
+
+                    <b>
+                      {client.visits}/10 <small>pontos</small>
+                    </b>
                   </button>
                 ))}
 
@@ -422,6 +540,7 @@ function App() {
                 <div className="selected-client">
                   <span className="eyebrow">CLIENTE SELECIONADO</span>
                   <h3>{selected.name}</h3>
+
                   <div className="big-points">
                     {selected.visits}
                     <small> / 10 pontos</small>
@@ -432,9 +551,18 @@ function App() {
                   <button
                     className="primary"
                     onClick={addVisit}
-                    disabled={selected.visits >= 10}
+                    disabled={savingVisit || selected.visits >= 10}
                   >
-                    ＋ Registrar visita
+                    {savingVisit ? 'Registrando...' : '＋ Registrar visita'}
+                  </button>
+
+                  <button
+                    className="secondary"
+                    style={{ marginTop: 10 }}
+                    onClick={undoLastVisit}
+                    disabled={undoingVisit || selected.visits === 0}
+                  >
+                    {undoingVisit ? 'Desfazendo...' : '↶ Desfazer última visita'}
                   </button>
 
                   {selected.visits >= 10 && (
@@ -442,12 +570,16 @@ function App() {
                       <p className="success-text">
                         Corte grátis liberado!
                       </p>
+
                       <button
                         className="secondary"
                         style={{ marginTop: 10 }}
                         onClick={redeemReward}
+                        disabled={redeeming}
                       >
-                        Confirmar resgate do corte grátis
+                        {redeeming
+                          ? 'Registrando resgate...'
+                          : 'Confirmar resgate do corte grátis'}
                       </button>
                     </>
                   )}
@@ -456,6 +588,7 @@ function App() {
 
               <form className="new-client" onSubmit={createClient}>
                 <h3>Cadastrar novo cliente</h3>
+
                 <input
                   className="field"
                   value={newName}
@@ -463,6 +596,7 @@ function App() {
                   placeholder="Nome completo"
                   required
                 />
+
                 <input
                   className="field"
                   value={newPhone}
@@ -470,6 +604,7 @@ function App() {
                   placeholder="Telefone / WhatsApp"
                   required
                 />
+
                 <button className="secondary" type="submit">
                   Cadastrar cliente
                 </button>
@@ -479,7 +614,11 @@ function App() {
         </section>
       )}
 
-      {notice && <div className="notice" role="status">{notice}</div>}
+      {notice && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
 
       <footer>
         BEST BARBEARIA <span>•</span> FIDELIDADE DIGITAL
