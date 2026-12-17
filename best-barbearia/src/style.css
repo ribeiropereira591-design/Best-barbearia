@@ -205,6 +205,119 @@ footer { text-align:center; color:#c2a657; font-size:10px; letter-spacing:2px; m
   to { transform: translateY(-55px) rotate(35deg); opacity: 0; }
 }
 
+/* ===== AJUSTE DA ANIMAÇÃO DO PRESENTE ===== */
+
+/* Evita o quadrado de brilho no celular */
+.gift-glow {
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(232, 198, 107, 0.65) 0%,
+    rgba(232, 198, 107, 0.25) 40%,
+    rgba(232, 198, 107, 0) 75%
+  );
+  filter: none;
+  -webkit-filter: none;
+  transform: translateZ(0);
+  pointer-events: none;
+}
+
+/* Tampa desaparece ao terminar a abertura */
+.gift-box::after {
+  animation: giftLidFixed 1.2s ease 1.2s forwards;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+@keyframes giftLidFixed {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+
+  65% {
+    transform: translate(0, -55px) rotate(-28deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(0, -75px) rotate(-35deg);
+    opacity: 0;
+  }
+}
+
+/* Ajusta o laço */
+.gift-bow {
+  animation: giftBowFixed 1s ease 1.2s forwards;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+@keyframes giftBowFixed {
+  0% {
+    transform: rotate(-25deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(-55px) rotate(35deg);
+    opacity: 0;
+  }
+}
+
+/* Mantém o presente centralizado */
+.gift-scene {
+  overflow: visible;
+  isolation: isolate;
+}
+
+.gift-box {
+  z-index: 2;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+
+.gift-ribbon {
+  z-index: 3;
+}
+
+/* Ajustes para celulares */
+@media (max-width: 600px) {
+  .gift-overlay {
+    padding: 14px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .gift-content {
+    width: 100%;
+    max-width: 390px;
+    padding: 24px 16px;
+    margin: auto;
+    box-sizing: border-box;
+  }
+
+  .gift-scene {
+    height: 175px;
+  }
+
+  .gift-content h2 {
+    font-size: 25px;
+  }
+
+  .gift-content p {
+    font-size: 14px;
+  }
+
+  .gift-close {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
 @keyframes giftLight {
   to { opacity: .75; transform: scale(1.3); }
 }
