@@ -1,40 +1,238 @@
-import React, { useMemo, useState } from 'react';
 
-const initialClients = [
-  { id: 1, name: 'José Pedro', phone: '(64) 99999-1234', visits: 4 },
-  { id: 2, name: 'Carlos Henrique', phone: '(64) 98888-5678', visits: 7 },
-  { id: 3, name: 'Pedro Silva', phone: '(64) 97777-4321', visits: 2 },
-];
+import React, { useEffect, useMemo, useState } from 'react';
+import { supabase } from './supabase.js';
+
+function onlyNumbers(value) {
+  return value.replace(/\D/g, '');
+}
 
 function App() {
-  const [clients, setClients] = useState(initialClients);
   const [activeTab, setActiveTab] = useState('cliente');
-  const [selectedId, setSelectedId] = useState(1);
+  const [phone, setPhone] = useState('');
+  const [card, setCard] = useState(null);
+  const [clientLoading, setClientLoading] = useState(false);
+
+  const [session, setSession] = useState(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const [clients, setClients] = useState([]);
   const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const [visits, setVisits] = useState([]);
+  const [rewards, setRewards] = useState([]);
+
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const selected = clients.find(c => c.id === selectedId) || clients[0];
-  const filtered = useMemo(() => clients.filter(c =>
-    (c.name + ' ' + c.phone).toLowerCase().includes(search.toLowerCase())
-  ), [clients, search]);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
 
-  function addVisit() {
-    if (selected.visits >= 10) return;
-    setClients(prev => prev.map(c => c.id === selected.id ? { ...c, visits: c.visits + 1 } : c));
-    setNotice(selected.visits === 9 ? 'Recompensa desbloqueada: 1 corte de cabelo grátis!' : 'Visita registrada com sucesso!');
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (session) loadAdminData();
+  }, [session]);
+
+  async function loadAdminData() {
+    setLoading(true);
+    setNotice('');
+
+    const [customersResult, visitsResult, rewardsResult] = await Promise.all([
+      supabase.from('customers').select('*').order('name'),
+      supabase.from('visits').select('customer_id, created_at'),
+      supabase.from('rewards').select('customer_id, redeemed_at')
+    ]);
+
+    if (customersResult.error || visitsResult.error || rewardsResult.error) {
+      setNotice(
+        customersResult.error?.message ||
+        visitsResult.error?.message ||
+        rewardsResult.error?.message
+      );
+      setLoading(false);
+      return;
+    }
+
+    setClients(customersResult.data || []);
+    setVisits(visitsResult.data || []);
+    setRewards(rewardsResult.data || []);
+
+    if (customersResult.data?.length && !selectedId) {
+      setSelectedId(customersResult.data[0].id);
+    }
+
+    setLoading(false);
   }
 
-  function createClient(e) {
-    e.preventDefault();
-    if (!newName.trim() || !newPhone.trim()) return;
-    const client = { id: Date.now(), name: newName.trim(), phone: newPhone.trim(), visits: 0 };
-    setClients(prev => [...prev, client]);
-    setSelectedId(client.id);
+  const clientsWithVisits = useMemo(() => {
+    return clients.map(client => {
+      const lastReward = rewards
+        .filter(reward => reward.customer_id === client.id)
+        .map(reward => new Date(reward.redeemed_at).getTime())
+        .sort((a, b) => b - a)[0] || 0;
+
+      const count = visits.filter(visit =>
+        visit.customer_id === client.id &&
+        new Date(visit.created_at).getTime() > lastReward
+      ).length;
+
+      return { ...client, visits: count };
+    });
+  }, [clients, visits, rewards]);
+
+  const selected = clientsWithVisits.find(client => client.id === selectedId);
+
+  const filtered = clientsWithVisits.filter(client =>
+    `${client.name} ${client.phone}`.toLowerCase().includes(search.toLowerCase())
+  );
+
+  async function consultCard(event) {
+    event.preventDefault();
+    setClientLoading(true);
+    setCard(null);
+    setNotice('');
+
+    const { data, error } = await supabase.rpc('get_loyalty_card', {
+      p_phone: phone
+    });
+
+    if (error) {
+      setNotice('Não foi possível consultar o cartão. Tente novamente.');
+    } else if (!data?.found) {
+      setCard({ found: false });
+    } else {
+      setCard(data);
+    }
+
+    setClientLoading(false);
+  }
+
+  async function login(event) {
+    event.preventDefault();
+    setLoginLoading(true);
+    setNotice('');
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) setNotice('E-mail ou senha incorretos.');
+    setLoginLoading(false);
+  }
+
+  async function logout() {
+    await supabase.auth.signOut();
+    setClients([]);
+    setVisits([]);
+    setRewards([]);
+    setSelectedId('');
+    setNotice('');
+  }
+
+  async function createClient(event) {
+    event.preventDefault();
+    setNotice('');
+
+    const name = newName.trim();
+    const normalizedPhone = onlyNumbers(newPhone);
+
+    if (!name || normalizedPhone.length < 10) {
+      setNotice('Informe o nome e um telefone válido.');
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('customers')
+      .insert([{ name, phone: normalizedPhone }])
+      .select()
+      .single();
+
+    if (error) {
+      setNotice(
+        error.code === '23505'
+          ? 'Esse telefone já está cadastrado.'
+          : error.message
+      );
+      return;
+    }
+
     setNewName('');
     setNewPhone('');
-    setNotice('Cliente cadastrado nesta demonstração.');
+    setSelectedId(data.id);
+    setNotice('Cliente cadastrado com sucesso!');
+    await loadAdminData();
+  }
+
+  async function addVisit() {
+    if (!selected || selected.visits >= 10) return;
+
+    setNotice('');
+
+    const { error } = await supabase.rpc('add_customer_visit', {
+      p_customer_id: selected.id
+    });
+
+    if (error) {
+      setNotice('Não foi possível registrar a visita: ' + error.message);
+      return;
+    }
+
+    setNotice(
+      selected.visits === 9
+        ? 'Visita registrada! O corte grátis foi liberado!'
+        : 'Visita registrada com sucesso!'
+    );
+
+    await loadAdminData();
+  }
+
+  async function redeemReward() {
+    if (!selected || selected.visits < 10) return;
+
+    const confirmed = window.confirm(
+      `Confirmar o resgate do corte grátis de ${selected.name}?`
+    );
+
+    if (!confirmed) return;
+
+    const { error } = await supabase
+      .from('rewards')
+      .insert([{ customer_id: selected.id }]);
+
+    if (error) {
+      setNotice('Erro ao registrar o resgate: ' + error.message);
+      return;
+    }
+
+    setNotice('Corte grátis resgatado! Um novo ciclo de visitas começou.');
+    await loadAdminData();
+  }
+
+  function renderStamps(count) {
+    return (
+      <div className="stamps">
+        {Array.from({ length: 10 }, (_, index) => (
+          <div
+            key={index}
+            className={index < count ? 'stamp filled' : 'stamp'}
+          >
+            {index < count ? '✓' : index + 1}
+          </div>
+        ))}
+      </div>
+    );
   }
 
   return (
@@ -50,78 +248,242 @@ function App() {
       <section className="intro">
         <span className="eyebrow">CLUBE DE FIDELIDADE</span>
         <h1>Seu estilo merece recompensa.</h1>
-        <p>Um ponto por visita. Complete 10 visitas e ganhe um corte de cabelo grátis.</p>
+        <p>
+          Um ponto por visita. Complete 10 visitas e ganhe um corte de cabelo grátis.
+        </p>
       </section>
 
-      <nav className="tabs" aria-label="Navegação">
-        <button className={activeTab === 'cliente' ? 'tab active' : 'tab'} onClick={() => {setActiveTab('cliente'); setNotice('');}}>Cartão do cliente</button>
-        <button className={activeTab === 'barbeiro' ? 'tab active' : 'tab'} onClick={() => {setActiveTab('barbeiro'); setNotice('');}}>Painel do barbeiro</button>
+      <nav className="tabs">
+        <button
+          className={activeTab === 'cliente' ? 'tab active' : 'tab'}
+          onClick={() => {
+            setActiveTab('cliente');
+            setNotice('');
+          }}
+        >
+          Cartão do cliente
+        </button>
+        <button
+          className={activeTab === 'barbeiro' ? 'tab active' : 'tab'}
+          onClick={() => {
+            setActiveTab('barbeiro');
+            setNotice('');
+          }}
+        >
+          Painel do barbeiro
+        </button>
       </nav>
 
-      {activeTab === 'cliente' ? (
+      {activeTab === 'cliente' && (
         <section className="card">
           <div className="card-top">
             <span className="mini-brand">BEST BARBEARIA</span>
             <span className="status">FIDELIDADE</span>
           </div>
+
           <div className="eyebrow gold">CARTÃO DE FIDELIDADE</div>
-          <h2>{selected.name}</h2>
-          <div className="progress-line">
-            <strong>{selected.visits}<small> / 10 visitas</small></strong>
-            <span>{Math.round(selected.visits / 10 * 100)}%</span>
-          </div>
-          <div className="stamps">
-            {Array.from({ length: 10 }, (_, i) => (
-              <div key={i} className={i < selected.visits ? 'stamp filled' : 'stamp'}>{i < selected.visits ? '✓' : i + 1}</div>
-            ))}
-          </div>
-          {selected.visits >= 10 ? (
-            <div className="reward"><strong>RECOMPENSA DESBLOQUEADA</strong><span>Você ganhou 1 corte de cabelo grátis!</span></div>
-          ) : (
-            <div className="remaining">Faltam <strong>{10 - selected.visits} visitas</strong> para ganhar um corte de cabelo grátis.</div>
-          )}
-          <div className="card-footer">BEST BARBEARIA <span>•</span> SEU CARTÃO EXCLUSIVO</div>
-        </section>
-      ) : (
-        <section className="panel">
-          <div className="panel-heading">
-            <div><span className="eyebrow">ÁREA ADMINISTRATIVA</span><h2>Painel do barbeiro</h2></div>
-            <span className="status">DEMONSTRAÇÃO</span>
-          </div>
 
-          <label className="label" htmlFor="search">Buscar cliente por nome ou telefone</label>
-          <input id="search" className="field" value={search} onChange={e => setSearch(e.target.value)} placeholder="Ex.: José Pedro ou 99999..." />
-
-          <div className="client-list">
-            {filtered.map(client => (
-              <button key={client.id} className={client.id === selectedId ? 'client-row chosen' : 'client-row'} onClick={() => {setSelectedId(client.id); setNotice('');}}>
-                <span><strong>{client.name}</strong><small>{client.phone}</small></span>
-                <b>{client.visits}/10 <small>pontos</small></b>
-              </button>
-            ))}
-            {filtered.length === 0 && <p className="empty">Nenhum cliente encontrado.</p>}
-          </div>
-
-          <div className="selected-client">
-            <span className="eyebrow">CLIENTE SELECIONADO</span>
-            <h3>{selected.name}</h3>
-            <div className="big-points">{selected.visits}<small> / 10 pontos</small></div>
-            <button className="primary" onClick={addVisit} disabled={selected.visits >= 10}>＋ Registrar visita</button>
-            {selected.visits >= 10 && <p className="success-text">Corte de cabelo grátis liberado!</p>}
-          </div>
-
-          <form className="new-client" onSubmit={createClient}>
-            <h3>Cadastrar novo cliente</h3>
-            <input className="field" value={newName} onChange={e => setNewName(e.target.value)} placeholder="Nome completo" required />
-            <input className="field" value={newPhone} onChange={e => setNewPhone(e.target.value)} placeholder="Telefone / WhatsApp" required />
-            <button className="secondary" type="submit">Cadastrar cliente</button>
+          <form onSubmit={consultCard}>
+            <label className="label" htmlFor="client-phone">
+              Consulte seu cartão pelo telefone
+            </label>
+            <input
+              id="client-phone"
+              className="field"
+              value={phone}
+              onChange={event => setPhone(event.target.value)}
+              placeholder="Digite seu telefone"
+              required
+            />
+            <button className="primary" disabled={clientLoading}>
+              {clientLoading ? 'Consultando...' : 'Consultar meu cartão'}
+            </button>
           </form>
+
+          {card?.found === false && (
+            <p className="notice">Não encontramos um cartão com esse telefone.</p>
+          )}
+
+          {card?.found && (
+            <>
+              <h2>{card.name}</h2>
+              <div className="progress-line">
+                <strong>
+                  {card.visits}
+                  <small> / 10 visitas</small>
+                </strong>
+                <span>{Math.min(card.visits * 10, 100)}%</span>
+              </div>
+
+              {renderStamps(Math.min(card.visits, 10))}
+
+              {card.visits >= 10 ? (
+                <div className="reward">
+                  <strong>RECOMPENSA DESBLOQUEADA</strong>
+                  <span>Você ganhou 1 corte de cabelo grátis!</span>
+                </div>
+              ) : (
+                <div className="remaining">
+                  Faltam <strong>{10 - card.visits} visitas</strong> para ganhar um corte grátis.
+                </div>
+              )}
+            </>
+          )}
+
+          <div className="card-footer">
+            BEST BARBEARIA <span>•</span> SEU CARTÃO EXCLUSIVO
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'barbeiro' && (
+        <section className="panel">
+          {!session ? (
+            <>
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">ÁREA RESTRITA</span>
+                  <h2>Login do barbeiro</h2>
+                </div>
+                <span className="status">ADMIN</span>
+              </div>
+
+              <form onSubmit={login}>
+                <label className="label">E-mail</label>
+                <input
+                  className="field"
+                  type="email"
+                  value={email}
+                  onChange={event => setEmail(event.target.value)}
+                  placeholder="Seu e-mail"
+                  required
+                />
+                <label className="label">Senha</label>
+                <input
+                  className="field"
+                  type="password"
+                  value={password}
+                  onChange={event => setPassword(event.target.value)}
+                  placeholder="Sua senha"
+                  required
+                />
+                <button className="primary" disabled={loginLoading}>
+                  {loginLoading ? 'Entrando...' : 'Entrar no painel'}
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">ÁREA ADMINISTRATIVA</span>
+                  <h2>Painel do barbeiro</h2>
+                </div>
+                <button className="secondary" onClick={logout}>
+                  Sair
+                </button>
+              </div>
+
+              <label className="label">Buscar cliente por nome ou telefone</label>
+              <input
+                className="field"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                placeholder="Digite o nome ou telefone"
+              />
+
+              {loading && <p className="empty">Carregando clientes...</p>}
+
+              <div className="client-list">
+                {filtered.map(client => (
+                  <button
+                    key={client.id}
+                    className={
+                      client.id === selectedId
+                        ? 'client-row chosen'
+                        : 'client-row'
+                    }
+                    onClick={() => setSelectedId(client.id)}
+                  >
+                    <span>
+                      <strong>{client.name}</strong>
+                      <small>{client.phone}</small>
+                    </span>
+                    <b>{client.visits}/10 <small>pontos</small></b>
+                  </button>
+                ))}
+
+                {!loading && filtered.length === 0 && (
+                  <p className="empty">Nenhum cliente encontrado.</p>
+                )}
+              </div>
+
+              {selected && (
+                <div className="selected-client">
+                  <span className="eyebrow">CLIENTE SELECIONADO</span>
+                  <h3>{selected.name}</h3>
+                  <div className="big-points">
+                    {selected.visits}
+                    <small> / 10 pontos</small>
+                  </div>
+
+                  {renderStamps(Math.min(selected.visits, 10))}
+
+                  <button
+                    className="primary"
+                    onClick={addVisit}
+                    disabled={selected.visits >= 10}
+                  >
+                    ＋ Registrar visita
+                  </button>
+
+                  {selected.visits >= 10 && (
+                    <>
+                      <p className="success-text">
+                        Corte grátis liberado!
+                      </p>
+                      <button
+                        className="secondary"
+                        style={{ marginTop: 10 }}
+                        onClick={redeemReward}
+                      >
+                        Confirmar resgate do corte grátis
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <form className="new-client" onSubmit={createClient}>
+                <h3>Cadastrar novo cliente</h3>
+                <input
+                  className="field"
+                  value={newName}
+                  onChange={event => setNewName(event.target.value)}
+                  placeholder="Nome completo"
+                  required
+                />
+                <input
+                  className="field"
+                  value={newPhone}
+                  onChange={event => setNewPhone(event.target.value)}
+                  placeholder="Telefone / WhatsApp"
+                  required
+                />
+                <button className="secondary" type="submit">
+                  Cadastrar cliente
+                </button>
+              </form>
+            </>
+          )}
         </section>
       )}
 
       {notice && <div className="notice" role="status">{notice}</div>}
-      <footer>BEST BARBEARIA <span>•</span> FIDELIDADE DIGITAL</footer>
-      <p className="disclaimer">Protótipo demonstrativo. Os dados ainda ficam apenas nesta sessão e não são compartilhados entre dispositivos. Antes de usar com clientes reais, será necessário conectar um banco de dados e proteger o acesso do barbeiro.</p>
+
+      <footer>
+        BEST BARBEARIA <span>•</span> FIDELIDADE DIGITAL
+      </footer>
     </main>
   );
 }
