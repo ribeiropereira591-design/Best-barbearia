@@ -22,7 +22,8 @@ function App() {
   const [phone, setPhone] = useState('');
   const [card, setCard] = useState(null);
   const [clientLoading, setClientLoading] = useState(false);
-
+const [pushLoading, setPushLoading] = useState(false);
+const [pushEnabled, setPushEnabled] = useState(false);
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
