@@ -620,7 +620,18 @@ async function enableNotifications() {
               </div>
 
               {renderStamps(Math.min(card.visits, 10))}
-
+<button
+  className="secondary"
+  onClick={enableNotifications}
+  disabled={pushLoading || pushEnabled}
+  style={{ marginTop: 15 }}
+>
+  {pushLoading
+    ? 'Ativando...'
+    : pushEnabled
+      ? '✓ Notificações ativadas'
+      : '🔔 Ativar notificações'}
+</button>
               {card.visits >= 10 ? (
                 <div className="reward">
                   <strong>RECOMPENSA DESBLOQUEADA</strong>
