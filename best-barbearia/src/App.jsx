@@ -168,7 +168,63 @@ const [pushEnabled, setPushEnabled] = useState(false);
       (a, b) => new Date(b.date) - new Date(a.date)
     );
   }, [selectedId, visits, rewards]);
+async function enableNotifications() {
+  if (!card?.found) return;
 
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    setNotice('Seu navegador não oferece suporte a notificações.');
+    return;
+  }
+
+  setPushLoading(true);
+  setNotice('');
+
+  try {
+    const permission = await Notification.requestPermission();
+
+    if (permission !== 'granted') {
+      setNotice('Você precisa permitir as notificações.');
+      return;
+    }
+
+    const registration = await navigator.serviceWorker.ready;
+
+    const publicKey = 'BKtPMShIVwW8RAbkDBV-UVoZmRvs3zyW8wTjdENsywCQrQ3K0Pi9dF4RrwHQMMwrZElfunK-Xv2RqWJ1LE3O0Ec';
+
+    const applicationServerKey = Uint8Array.from(
+      atob(publicKey.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - publicKey.length % 4) % 4)),
+      char => char.charCodeAt(0)
+    );
+
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey
+      });
+    }
+
+    const keys = subscription.toJSON().keys;
+
+    const { error } = await supabase.rpc('register_push_subscription', {
+      p_phone: onlyNumbers(phone),
+      p_endpoint: subscription.endpoint,
+      p_p256dh: keys.p256dh,
+      p_auth: keys.auth
+    });
+
+    if (error) throw error;
+
+    setPushEnabled(true);
+    setNotice('Notificações ativadas com sucesso!');
+  } catch (error) {
+    console.error(error);
+    setNotice('Não foi possível ativar as notificações.');
+  } finally {
+    setPushLoading(false);
+  }
+}
   async function consultCard(event) {
     event.preventDefault();
 
