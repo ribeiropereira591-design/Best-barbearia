@@ -26,3 +26,4 @@ npm run dev
 ## Importante
 
 Este é apenas um protótipo visual/funcional. Os dados ficam no estado da página e não são persistidos em banco de dados. O painel não tem autenticação. Não use com dados reais de clientes até integrar banco de dados, autenticação e regras de segurança.
+Atualização de configuração da publicação na Vercel.
