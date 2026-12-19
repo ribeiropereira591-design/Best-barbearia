@@ -790,7 +790,16 @@ async function enableNotifications() {
                     </div>
 
                     {renderStamps(Math.min(selected.visits, 10))}
-
+<button
+  className="secondary"
+  onClick={sendTestNotification}
+  disabled={pushTestLoading}
+  style={{ marginTop: 10 }}
+>
+  {pushTestLoading
+    ? 'Enviando teste...'
+    : '🔔 Testar notificação'}
+</button>
                     <button
                       className="primary"
                       onClick={addVisit}
