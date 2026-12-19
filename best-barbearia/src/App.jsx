@@ -169,6 +169,39 @@ const [pushEnabled, setPushEnabled] = useState(false);
       (a, b) => new Date(b.date) - new Date(a.date)
     );
   }, [selectedId, visits, rewards]);
+  async function sendTestNotification() {
+  if (!selected?.id) {
+    setNotice('Selecione um cliente primeiro.');
+    return;
+  }
+
+  setPushTestLoading(true);
+  setNotice('');
+
+  try {
+    const { data, error } = await supabase.functions.invoke('send-push', {
+      body: {
+        customer_id: selected.id,
+        title: 'Best Barbearia 🔔',
+        body: 'Teste realizado! As notificações da Best Barbearia estão funcionando.',
+        url: '/'
+      }
+    });
+
+    if (error) throw error;
+
+    if (!data?.sent) {
+      throw new Error('Nenhuma notificação foi enviada.');
+    }
+
+    setNotice('Notificação de teste enviada!');
+  } catch (error) {
+    console.error(error);
+    setNotice('Erro no teste: ' + error.message);
+  } finally {
+    setPushTestLoading(false);
+  }
+}
 async function enableNotifications() {
   if (!card?.found) return;
 
