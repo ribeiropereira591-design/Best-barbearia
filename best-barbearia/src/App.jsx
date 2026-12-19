@@ -381,13 +381,26 @@ async function enableNotifications() {
       }
 
       if (selected.visits === 9) {
-        const key = `admin-${selected.id}`;
-
-        if (!giftSeen.current.has(key)) {
-          giftSeen.current.add(key);
-          setGiftOpen(true);
-        }
+  try {
+    await supabase.functions.invoke('send-push', {
+      body: {
+        customer_id: selected.id,
+        title: 'Best Barbearia 💈',
+        body: 'Você está quase lá! Falta apenas 1 visita para conquistar seu corte grátis. Estamos esperando você!',
+        url: '/'
       }
+    });
+  } catch (pushError) {
+    console.error('Erro ao enviar notificação de 9 visitas:', pushError);
+  }
+
+  const key = `admin-${selected.id}`;
+
+  if (!giftSeen.current.has(key)) {
+    giftSeen.current.add(key);
+    setGiftOpen(true);
+  }
+}
 
       setNotice(
         selected.visits === 9
