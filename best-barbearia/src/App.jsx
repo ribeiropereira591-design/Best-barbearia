@@ -380,9 +380,9 @@ async function enableNotifications() {
         return;
       }
 
-      if (selected.visits === 9) {
+    if (selected.visits === 8) {
   try {
-    await supabase.functions.invoke('send-push', {
+    const { error: pushError } = await supabase.functions.invoke('send-push', {
       body: {
         customer_id: selected.id,
         title: 'Best Barbearia 💈',
@@ -390,10 +390,16 @@ async function enableNotifications() {
         url: '/'
       }
     });
-  } catch (pushError) {
-    console.error('Erro ao enviar notificação de 9 visitas:', pushError);
-  }
 
+    if (pushError) {
+      console.error('Erro na notificação de 9 visitas:', pushError);
+    }
+  } catch (error) {
+    console.error('Erro na notificação de 9 visitas:', error);
+  }
+}
+
+if (selected.visits === 9) {
   const key = `admin-${selected.id}`;
 
   if (!giftSeen.current.has(key)) {
@@ -401,7 +407,6 @@ async function enableNotifications() {
     setGiftOpen(true);
   }
 }
-
       setNotice(
         selected.visits === 9
           ? 'Visita registrada! O corte grátis foi liberado!'
