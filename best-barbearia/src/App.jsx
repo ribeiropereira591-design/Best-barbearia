@@ -398,7 +398,24 @@ async function enableNotifications() {
     console.error('Erro na notificação de 9 visitas:', error);
   }
 }
+if (selected.visits === 9) {
+  try {
+    const { error: pushError } = await supabase.functions.invoke('send-push', {
+      body: {
+        customer_id: selected.id,
+        title: 'Best Barbearia 🎁',
+        body: 'Parabéns! Você conquistou um corte grátis! Venha aproveitar sua recompensa.',
+        url: '/'
+      }
+    });
 
+    if (pushError) {
+      console.error('Erro na notificação de 10 visitas:', pushError);
+    }
+  } catch (error) {
+    console.error('Erro na notificação de 10 visitas:', error);
+  }
+}
 if (selected.visits === 9) {
   const key = `admin-${selected.id}`;
 
