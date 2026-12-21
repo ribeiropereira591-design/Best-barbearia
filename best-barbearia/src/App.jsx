@@ -562,25 +562,21 @@ if (selected.visits === 9) {
 
   return (
     <main className="shell">
-      {activeTab === 'cliente' && (
-        <>
-          <header className="brand">
-            <div>
-              <div className="brand-name">BEST</div>
-              <div className="brand-sub">BARBEARIA</div>
-            </div>
-            <div className="scissors">✂</div>
-          </header>
+      <header className="brand">
+        <div>
+          <div className="brand-name">BEST</div>
+          <div className="brand-sub">BARBEARIA</div>
+        </div>
+        <div className="scissors">✂</div>
+      </header>
 
-          <section className="intro">
-            <span className="eyebrow">CLUBE DE FIDELIDADE</span>
-            <h1>Seu estilo merece recompensa.</h1>
-            <p>
-              Um ponto por visita. Complete 10 visitas e ganhe um corte de cabelo grátis.
-            </p>
-          </section>
-        </>
-      )}
+      <section className="intro">
+        <span className="eyebrow">CLUBE DE FIDELIDADE</span>
+        <h1>Seu estilo merece recompensa.</h1>
+        <p>
+          Um ponto por visita. Complete 10 visitas e ganhe um corte de cabelo grátis.
+        </p>
+      </section>
 
       <nav className="tabs">
         <button
@@ -605,19 +601,26 @@ if (selected.visits === 9) {
       </nav>
 
       {activeTab === 'cliente' && (
-        <section className="card">
+        <section className="card client-card">
           <div className="card-top">
-            <span className="mini-brand">BEST BARBEARIA</span>
+            <span className="mini-brand">♛ BEST BARBEARIA</span>
             <span className="status">FIDELIDADE</span>
           </div>
 
-          <div className="eyebrow gold">CARTÃO DE FIDELIDADE</div>
+          {!card?.found && (
+            <>
+              <div className="eyebrow gold">CLUBE DE FIDELIDADE</div>
+              <h2 className="client-welcome">Seu cartão começa aqui.</h2>
+              <p className="client-subtitle">
+                Consulte suas visitas e acompanhe quanto falta para conquistar seu corte grátis.
+              </p>
+            </>
+          )}
 
-          <form onSubmit={consultCard}>
+          <form onSubmit={consultCard} className="client-lookup">
             <label className="label" htmlFor="client-phone">
               Consulte seu cartão pelo telefone
             </label>
-
             <input
               id="client-phone"
               className="field"
@@ -626,7 +629,6 @@ if (selected.visits === 9) {
               placeholder="Digite seu telefone"
               required
             />
-
             <button className="primary" disabled={clientLoading}>
               {clientLoading ? 'Consultando...' : 'Consultar meu cartão'}
             </button>
@@ -639,41 +641,45 @@ if (selected.visits === 9) {
           )}
 
           {card?.found && (
-            <>
-              <h2>{card.name}</h2>
-
-              <div className="progress-line">
-                <strong>
-                  {card.visits}
-                  <small> / 10 visitas</small>
-                </strong>
-                <span>{Math.min(card.visits * 10, 100)}%</span>
+            <div className="client-card-content">
+              <div className="client-greeting">
+                <span className="eyebrow gold">SEJA BEM-VINDO(A)!</span>
+                <h2>Olá, <span>{card.name}</span>!</h2>
+                <p>Acompanhe suas visitas e ganhe recompensas.</p>
               </div>
 
-              {renderStamps(Math.min(card.visits, 10))}
-<button
-  className="secondary"
-  onClick={enableNotifications}
-  disabled={pushLoading || pushEnabled}
-  style={{ marginTop: 15 }}
->
-  {pushLoading
-    ? 'Ativando...'
-    : pushEnabled
-      ? '✓ Notificações ativadas'
-      : '🔔 Ativar notificações'}
-</button>
-              {card.visits >= 10 ? (
-                <div className="reward">
-                  <strong>RECOMPENSA DESBLOQUEADA</strong>
-                  <span>Você ganhou 1 corte de cabelo grátis!</span>
+              <div className="client-stamp-card">
+                <div className="stamp-card-heading">
+                  <strong>Seu cartão fidelidade</strong>
+                  <span>{Math.min(card.visits, 10)} de 10</span>
                 </div>
-              ) : (
-                <div className="remaining">
-                  Faltam <strong>{10 - card.visits} visitas</strong> para ganhar um corte grátis.
-                </div>
-              )}
-            </>
+                {renderStamps(Math.min(card.visits, 10))}
+                {card.visits >= 10 ? (
+                  <div className="reward client-reward">
+                    <strong>RECOMPENSA DESBLOQUEADA!</strong>
+                    <span>Você ganhou 1 CORTE DE CABELO GRÁTIS!</span>
+                  </div>
+                ) : (
+                  <div className="remaining client-remaining">
+                    <strong>🎁 Falta{10 - card.visits === 1 ? '' : 'm'} apenas {10 - card.visits} {10 - card.visits === 1 ? 'visita' : 'visitas'}!</strong>
+                    <span>Complete 10 visitas e ganhe 1 CORTE DE CABELO GRÁTIS!</span>
+                  </div>
+                )}
+              </div>
+
+              <button
+                className="secondary"
+                onClick={enableNotifications}
+                disabled={pushLoading || pushEnabled}
+                style={{ marginTop: 15 }}
+              >
+                {pushLoading
+                  ? 'Ativando...'
+                  : pushEnabled
+                    ? '✓ Notificações ativadas'
+                    : '🔔 Ativar notificações'}
+              </button>
+            </div>
           )}
 
           <div className="card-footer">
