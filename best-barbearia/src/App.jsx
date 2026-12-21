@@ -23,7 +23,6 @@ function App() {
   const [card, setCard] = useState(null);
   const [clientLoading, setClientLoading] = useState(false);
 const [pushLoading, setPushLoading] = useState(false);
-  const [pushTestLoading, setPushTestLoading] = useState(false);
 const [pushEnabled, setPushEnabled] = useState(false);
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
@@ -169,39 +168,6 @@ const [pushEnabled, setPushEnabled] = useState(false);
       (a, b) => new Date(b.date) - new Date(a.date)
     );
   }, [selectedId, visits, rewards]);
-  async function sendTestNotification() {
-  if (!selected?.id) {
-    setNotice('Selecione um cliente primeiro.');
-    return;
-  }
-
-  setPushTestLoading(true);
-  setNotice('');
-
-  try {
-    const { data, error } = await supabase.functions.invoke('send-push', {
-      body: {
-        customer_id: selected.id,
-        title: 'Best Barbearia 🔔',
-        body: 'Teste realizado! As notificações da Best Barbearia estão funcionando.',
-        url: '/'
-      }
-    });
-
-    if (error) throw error;
-
-    if (!data?.sent) {
-      throw new Error('Nenhuma notificação foi enviada.');
-    }
-
-    setNotice('Notificação de teste enviada!');
-  } catch (error) {
-    console.error(error);
-    setNotice('Erro no teste: ' + error.message);
-  } finally {
-    setPushTestLoading(false);
-  }
-}
 async function enableNotifications() {
   if (!card?.found) return;
 
@@ -414,14 +380,6 @@ if (selected.visits === 9) {
     }
   } catch (error) {
     console.error('Erro na notificação de 10 visitas:', error);
-  }
-}
-if (selected.visits === 9) {
-  const key = `admin-${selected.id}`;
-
-  if (!giftSeen.current.has(key)) {
-    giftSeen.current.add(key);
-    setGiftOpen(true);
   }
 }
       setNotice(
@@ -825,16 +783,6 @@ if (selected.visits === 9) {
                     </div>
 
                     {renderStamps(Math.min(selected.visits, 10))}
-<button
-  className="secondary"
-  onClick={sendTestNotification}
-  disabled={pushTestLoading}
-  style={{ marginTop: 10 }}
->
-  {pushTestLoading
-    ? 'Enviando teste...'
-    : '🔔 Testar notificação'}
-</button>
                     <button
                       className="primary"
                       onClick={addVisit}
