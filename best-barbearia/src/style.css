@@ -839,3 +839,27 @@ body {
     ),
     url('/fundo-barbearia.webp') center center / cover no-repeat;
 }
+
+/* ===== CENTRALIZAR A LOGO NO TELEMÓVEL ===== */
+@media (max-width: 600px) {
+  .brand {
+    position: relative;
+    display: flex;
+    justify-content: center !important;
+    align-items: center;
+  }
+
+  .brand img {
+    display: block;
+    width: min(72vw, 280px);
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    object-fit: contain;
+  }
+
+  /* Evita que o ícone lateral desloque a logo do centro */
+  .brand .scissors {
+    display: none;
+  }
+}
