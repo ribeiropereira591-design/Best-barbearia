@@ -798,3 +798,24 @@ footer { color:#9b801e; font-weight:900; }
   .client-stamp-card .stamp { font-size: 14px; }
   .client-stamp-card .stamp.filled { font-size: 18px; }
 }
+
+/* ===== FUNDO PREMIUM DO CARTÃO DO CLIENTE ===== */
+.client-card {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(8, 8, 8, 0.84),
+      rgba(8, 8, 8, 0.93)
+    ),
+    url('/fundo-barbearia.webp') center center / cover no-repeat;
+  border-color: rgba(255, 196, 0, 0.72);
+}
+
+/* Mantém a área dos carimbos escura e fácil de ler */
+.client-stamp-card {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 24, 24, 0.94),
+    rgba(8, 8, 8, 0.96)
+  );
+}
