@@ -563,11 +563,11 @@ if (selected.visits === 9) {
   return (
     <main className="shell">
       <header className="brand">
-        <div>
-          <div className="brand-name">BEST</div>
-          <div className="brand-sub">BARBEARIA</div>
-        </div>
-        <div className="scissors">✂</div>
+        <img
+          src="/Log%C3%B3tipo%20Best%20Barbearia%20Dourado.png"
+          alt="Best Barbearia"
+          style={{ width: 'min(260px, 72vw)', maxHeight: 110, height: 'auto', display: 'block', objectFit: 'contain' }}
+        />
       </header>
 
       <section className="intro">
@@ -603,12 +603,6 @@ if (selected.visits === 9) {
       {activeTab === 'cliente' && (
         <section className="card client-card">
           <div className="card-top">
-            <img
-              className="mini-brand-logo"
-              src="/Log%C3%B3tipo%20Best%20Barbearia%20Dourado.png"
-              alt="Best Barbearia"
-              style={{ width: 'min(230px, 62vw)', height: 'auto', display: 'block', objectFit: 'contain' }}
-            />
             <span className="status">FIDELIDADE</span>
           </div>
 
