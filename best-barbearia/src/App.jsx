@@ -603,7 +603,12 @@ if (selected.visits === 9) {
       {activeTab === 'cliente' && (
         <section className="card client-card">
           <div className="card-top">
-            <span className="mini-brand">♛ BEST BARBEARIA</span>
+            <img
+              className="mini-brand-logo"
+              src="/Log%C3%B3tipo%20Best%20Barbearia%20Dourado.png"
+              alt="Best Barbearia"
+              style={{ width: 'min(230px, 62vw)', height: 'auto', display: 'block', objectFit: 'contain' }}
+            />
             <span className="status">FIDELIDADE</span>
           </div>
 
