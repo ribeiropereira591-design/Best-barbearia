@@ -819,3 +819,23 @@ footer { color:#9b801e; font-weight:900; }
     rgba(8, 8, 8, 0.96)
   );
 }
+
+/* ===== DEIXAR A FOTO DE FUNDO MAIS VISÍVEL ===== */
+body {
+  background:
+    linear-gradient(
+      rgba(0, 0, 0, 0.48),
+      rgba(0, 0, 0, 0.58)
+    ),
+    url('/fundo-barbearia.webp') center center / cover fixed no-repeat !important;
+}
+
+.client-card {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(8, 8, 8, 0.58),
+      rgba(8, 8, 8, 0.70)
+    ),
+    url('/fundo-barbearia.webp') center center / cover no-repeat;
+}
